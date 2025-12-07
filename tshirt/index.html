@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8" />
+  <title>T-Shirt & Hoodie Designer</title>
+
+  <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+  <script src="https://code.jquery.com/ui/1.13.2/jquery-ui.min.js"></script>
+  <link rel="stylesheet" href="https://code.jquery.com/ui/1.13.2/themes/base/jquery-ui.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: Arial, sans-serif; margin: 0; padding: 0; }
+    .main-container { display: flex; height: 100vh; }
+    .sidebar {
+      width: 25%;
+      background: #f4f4f4;
+      padding: 20px;
+      overflow-y: auto;
+      border-right: 1px solid #ccc;
+    }
+    .sidebar h3 { margin-top: 0; }
+    .item-option {
+      width: 100%;
+      margin-bottom: 15px;
+      cursor: pointer;
+      border: 2px solid transparent;
+      transition: border 0.2s ease-in-out;
+    }
+    .item-option:hover { border: 2px solid #444; }
+    .preview-area { flex: 1; padding: 20px; }
+    .view-buttons { margin-bottom: 10px; }
+    .view-buttons button {
+      padding: 10px;
+      margin-right: 10px;
+    }
+    .mockup-container {
+      position: relative;
+      width: 400px;
+      margin-top: 10px;
+    }
+    .tshirt { width: 100%; display: block; }
+    .design-box {
+      position: absolute;
+      top: 100px;
+      left: 100px;
+      width: 200px;
+      display: none;
+      border: 2px dashed #444;
+      cursor: move;
+      transform-origin: center center;
+    }
+    .design-box img {
+      width: 100%;
+      height: auto;
+      pointer-events: none;
+    }
+    .rotate-handle {
+      width: 16px;
+      height: 16px;
+      background: red;
+      border-radius: 50%;
+      position: absolute;
+      top: -20px;
+      left: 50%;
+      transform: translateX(-50%);
+      cursor: grab;
+    }
+    .upload-controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin: 10px 0;
+    }
+    .side-view { display: none; }
+    .side-view.active { display: block; }
+  </style>
+</head>
+
+<body>
+  <div class="main-container">
+    <div class="sidebar">
+      <h3>Select Apparel</h3>
+      <!-- T-Shirts -->
+      <img src="./tshirt-white-frontside.png" class="item-option" onclick="changeItem('tshirt', 'white')" alt="White T-shirt" />
+      <img src="./tshirt-black-frontside.png" class="item-option" onclick="changeItem('tshirt', 'black')" alt="Black T-shirt" />
+      <!-- Hoodies -->
+      <img src="./hoodie-white-backside.png" class="item-option" onclick="changeItem('hoodie', 'white')" alt="White Hoodie" />
+      <img src="./hoodie-black-frontside.png" class="item-option" onclick="changeItem('hoodie', 'black')" alt="Black Hoodie" />
+    </div>
+
+    <div class="preview-area">
+      <h2>Upload Designs</h2>
+      <div class="view-buttons">
+        <button id="frontBtn">Front View</button>
+        <button id="backBtn">Back View</button>
+        <button onclick="downloadBoth()">Export Your Design</button>
+      </div>
+
+      <!-- Front View -->
+      <div id="frontView" class="side-view active">
+        <div class="upload-controls">
+          <input type="file" id="uploadFront" accept="image/*" />
+          <button onclick="clearDesign('front')">Clear</button>
+        </div>
+        <div class="mockup-container" id="frontMockup">
+          <img id="frontImage" src="./white-frontside.png" class="tshirt" />
+          <div id="designBoxFront" class="design-box">
+            <div class="rotate-handle"></div>
+            <img id="designImgFront" src="" />
+          </div>
+        </div>
+      </div>
+
+      <!-- Back View -->
+      <div id="backView" class="side-view">
+        <div class="upload-controls">
+          <input type="file" id="uploadBack" accept="image/*" />
+          <button onclick="clearDesign('back')">Clear</button>
+        </div>
+        <div class="mockup-container" id="backMockup">
+          <img id="backImage" src="./white-backside.png" class="tshirt" />
+          <div id="designBoxBack" class="design-box">
+            <div class="rotate-handle"></div>
+            <img id="designImgBack" src="" />
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+let currentType = "tshirt";
+let currentColor = "white";
+
+const designs = {
+  tshirt: { white: { front: null, back: null }, black: { front: null, back: null } },
+  hoodie: { white: { front: null, back: null }, black: { front: null, back: null } }
+};
+
+function setupUpload(uploadId, designBoxId, imgId, side) {
+  const $upload = $(uploadId);
+  const $box = $(designBoxId);
+  const $img = $(imgId);
+  const $handle = $box.find(".rotate-handle");
+
+  $upload.on("change", function (e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      const imgSrc = event.target.result;
+      designs[currentType][currentColor][side] = imgSrc;
+      $img.attr("src", imgSrc);
+      $box.css("transform", "rotate(0deg)").data("angle", 0).show();
+    };
+    reader.readAsDataURL(file);
+  });
+
+  $box.draggable({ containment: "parent" }).resizable({
+    aspectRatio: true,
+    containment: "parent",
+    handles: "n, e, s, w, ne, nw, se, sw",
+  });
+
+  $box.on("click", function (e) {
+    e.stopPropagation();
+    $(".design-box").css("border", "none").find(".rotate-handle").hide();
+    $(".ui-resizable-handle").hide();
+    $(this).css("border", "2px dashed #444");
+    $handle.show();
+    $(this).find(".ui-resizable-handle").show();
+  });
+
+  let isRotating = false;
+  let center = {}, startAngle = 0;
+
+  const getAngle = (center, point) =>
+    Math.atan2(point.y - center.y, point.x - center.x) * (180 / Math.PI);
+
+  $handle.on("mousedown", function (e) {
+    e.preventDefault();
+    isRotating = true;
+    const offset = $box.offset();
+    center = { x: offset.left + $box.width() / 2, y: offset.top + $box.height() / 2 };
+    startAngle = getAngle(center, { x: e.pageX, y: e.pageY }) - ($box.data("angle") || 0);
+  });
+
+  $(document).on("mousemove", function (e) {
+    if (!isRotating) return;
+    const current = getAngle(center, { x: e.pageX, y: e.pageY });
+    const rotate = current - startAngle;
+    $box.css("transform", "rotate(" + rotate + "deg)").data("angle", rotate);
+  });
+
+  $(document).on("mouseup", function () {
+    isRotating = false;
+  });
+}
+
+setupUpload("#uploadFront", "#designBoxFront", "#designImgFront", "front");
+setupUpload("#uploadBack", "#designBoxBack", "#designImgBack", "back");
+
+function changeItem(type, color) {
+  currentType = type;
+  currentColor = color;
+
+  $("#frontImage").attr("src", `./${type}-${color}-frontside.png`);
+  $("#backImage").attr("src", `./${type}-${color}-backside.png`);
+
+  const frontImg = designs[type][color].front;
+  const backImg = designs[type][color].back;
+
+  if (frontImg) {
+    $("#designImgFront").attr("src", frontImg);
+    $("#designBoxFront").show();
+  } else {
+    $("#designBoxFront").hide();
+  }
+
+  if (backImg) {
+    $("#designImgBack").attr("src", backImg);
+    $("#designBoxBack").show();
+  } else {
+    $("#designBoxBack").hide();
+  }
+}
+
+$("#frontBtn").click(() => {
+  $("#frontView").addClass("active");
+  $("#backView").removeClass("active");
+});
+$("#backBtn").click(() => {
+  $("#backView").addClass("active");
+  $("#frontView").removeClass("active");
+});
+
+function clearDesign(side) {
+  designs[currentType][currentColor][side] = null;
+  if (side === "front") {
+    $("#uploadFront").val("");
+    $("#designImgFront").attr("src", "");
+    $("#designBoxFront").hide();
+  } else {
+    $("#uploadBack").val("");
+    $("#designImgBack").attr("src", "");
+    $("#designBoxBack").hide();
+  }
+}
+
+function downloadBoth() {
+    const frontEl = document.querySelector("#frontMockup");
+    const backEl = document.querySelector("#backMockup");
+
+    const frontActive = $("#frontView").hasClass("active");
+    const backActive = $("#backView").hasClass("active");
+
+    $("#frontView").addClass("active");
+    $("#backView").addClass("active");
+
+    Promise.all([
+      html2canvas(frontEl, { backgroundColor: null, scale: 2 }),
+      html2canvas(backEl, { backgroundColor: null, scale: 2 }),
+    ]).then(([frontCanvas, backCanvas]) => {
+      const totalWidth = frontCanvas.width + backCanvas.width;
+      const maxHeight = Math.max(frontCanvas.height, backCanvas.height);
+
+      const combinedCanvas = document.createElement("canvas");
+      combinedCanvas.width = totalWidth;
+      combinedCanvas.height = maxHeight;
+
+      const ctx = combinedCanvas.getContext("2d");
+      ctx.drawImage(frontCanvas, 0, 0);
+      ctx.drawImage(backCanvas, frontCanvas.width, 0);
+
+      const link = document.createElement("a");
+      link.download = "tshirt_design_combined.jpg";
+      link.href = combinedCanvas.toDataURL("image/jpeg", 1.0);
+      link.click();
+
+      if (frontActive && !backActive) {
+        $("#frontView").addClass("active");
+        $("#backView").removeClass("active");
+      } else if (!frontActive && backActive) {
+        $("#backView").addClass("active");
+        $("#frontView").removeClass("active");
+      }
+    });
+}
+// Trigger default image loading on page load
+$(document).ready(function () {
+  changeItem(currentType, currentColor);
+});
+
+</script>
+</body>
+</html>
